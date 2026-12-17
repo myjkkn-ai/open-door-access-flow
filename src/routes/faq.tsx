@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, BookHeart, Heart, MessageCircleHeart, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, BarChart3, BookHeart, Heart, MessageCircleHeart, ShieldCheck, Sparkles } from "lucide-react";
 
 export const Route = createFileRoute("/faq")({
   head: () => ({
@@ -7,12 +7,12 @@ export const Route = createFileRoute("/faq")({
       { title: "FAQs — Abundant Mindset Momentum" },
       {
         name: "description",
-        content: "Answers about using Abundant Mindset Momentum and keeping your practice on this device.",
+        content: "Answers about private practice, public feedback, and usage figures in Abundant Mindset Momentum.",
       },
       { property: "og:title", content: "FAQs — Abundant Mindset Momentum" },
       {
         property: "og:description",
-        content: "Answers about your practice, privacy, and the AI abundance coach.",
+        content: "Answers about your practice, public feedback, usage figures, and the AI abundance coach.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -35,9 +35,27 @@ const questions = [
   },
   {
     icon: Heart,
-    question: "Can other people see my practice or community thoughts?",
+    question: "What can other people see?",
     answer:
-      "Your practice entries and thoughts you save in Community stay in this browser. The example community posts are illustrations, not real posts from other members.",
+      "Your practice entries and thoughts you save in Community stay in this browser. Feedback you post on Feedback & usage is public to everyone as soon as it is submitted. The example community posts are illustrations, not real posts from other members.",
+  },
+  {
+    icon: MessageCircleHeart,
+    question: "Can feedback be private, edited, or removed?",
+    answer:
+      "No. Feedback appears publicly right away, and this no-account version cannot edit or remove a post. Moderation tools are not available yet, so avoid names and private details.",
+  },
+  {
+    icon: BarChart3,
+    question: "What do the usage numbers count?",
+    answer:
+      "The dated snapshot shows visits (browser sessions) and page views, not unique people. It covers Nov 18–Dec 17, 2026, so it is not a live count.",
+  },
+  {
+    icon: ShieldCheck,
+    question: "Can I attach photos or videos to feedback?",
+    answer:
+      "Not yet. Public attachments are waiting for public uploads to be enabled in the workspace. When available, photos and videos attached to feedback will also be visible to everyone.",
   },
   {
     icon: MessageCircleHeart,
@@ -92,7 +110,7 @@ function FaqPage() {
         </section>
         <aside className="faq-privacy-note">
           <ShieldCheck size={19} />
-          <p><b>Your practice stays on this device.</b> For your comfort, avoid entering highly sensitive information.</p>
+          <p><b>Your practice stays on this device.</b> Feedback is public to everyone; avoid names and sensitive details there.</p>
         </aside>
       </div>
     </main>

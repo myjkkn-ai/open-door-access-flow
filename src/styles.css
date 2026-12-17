@@ -344,12 +344,38 @@
 .contribution-type { width: 100%; background: var(--card); color: var(--foreground); cursor: pointer; text-align: left; transition: border-color 150ms ease, background 150ms ease, transform 150ms ease; }
 .contribution-type:hover, .contribution-type:focus-visible { transform: translateY(-2px); border-color: color-mix(in oklab, var(--primary) 40%, var(--border)); background: color-mix(in oklab, var(--leaf-soft) 34%, var(--card)); }
 
+.public-usage-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 9px; }
+.public-usage-card { display: flex; min-width: 0; align-items: center; gap: 12px; padding: 16px; }
+.public-usage-icon { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; border-radius: 11px; background: var(--leaf-soft); color: var(--primary); }
+.public-usage-icon.peach { background: oklch(0.95 0.036 54); color: oklch(0.56 0.09 43); }
+.public-usage-icon.yellow { background: oklch(0.95 0.07 91); color: oklch(0.58 0.1 77); }
+.public-usage-card > div { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.public-usage-card b { color: var(--foreground); font-family: Georgia, serif; font-size: 25px; font-weight: 500; line-height: 1; }
+.public-usage-card > div > span { color: var(--muted-foreground); font-size: 9px; }
+.public-usage-note { margin: 0 2px 15px; color: var(--muted-foreground); font-size: 9px; line-height: 1.55; }
+.feedback-panel form { display: grid; gap: 14px; }
+.feedback-panel .rating-row { margin-bottom: 0; }
+.feedback-panel .rating-row small { color: var(--muted-foreground); font-size: 9px; font-weight: 400; }
+.feedback-consent { display: flex; align-items: flex-start; gap: 8px; color: var(--foreground); font-size: 9px; line-height: 1.5; }
+.feedback-consent input { width: 15px; height: 15px; flex: 0 0 auto; margin: 0; accent-color: var(--primary); }
+.feedback-media-pending { display: flex; align-items: flex-start; gap: 8px; border: 1px dashed var(--border); border-radius: 9px; background: color-mix(in oklab, var(--leaf-soft) 35%, var(--card)); padding: 11px; color: var(--muted-foreground); font-size: 9px; line-height: 1.5; }
+.feedback-media-pending svg { flex: 0 0 auto; color: var(--primary); }
+.feedback-honeypot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.feedback-result { margin: 0; border-radius: 9px; background: var(--leaf-soft); padding: 10px 12px; color: var(--primary); font-size: 9px; line-height: 1.5; }
+.feedback-result.error { background: color-mix(in oklab, var(--clay) 16%, var(--card)); color: var(--foreground); }
+.public-feedback-list .panel-heading { margin-bottom: 12px; }
+.public-feedback-post > p { min-height: 0; overflow-wrap: anywhere; }
+.feedback-rating { display: flex; gap: 3px; margin-top: 12px; color: oklch(0.72 0.11 79); }
+.feedback-load-error { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border); padding: 14px 0; color: var(--muted-foreground); font-size: 9px; }
+
 @media (max-width: 980px) {
   .three-gratitude-grid { grid-template-columns: 1fr; }
+  .public-usage-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 720px) {
   .coach-card { padding: 16px; }
+  .public-usage-card { padding: 13px; }
   .coach-form-footer { align-items: stretch; flex-direction: column; }
   .coach-form-footer .primary-button { width: 100%; }
   .coach-result { grid-template-columns: 1fr; }

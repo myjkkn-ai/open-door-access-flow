@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   useEffect,
@@ -47,6 +47,8 @@ import {
 } from "lucide-react";
 import { loadPractice, savePractice, type SavedPractice } from "@/lib/practice-storage";
 import { getAbundanceThought } from "@/lib/abundance-coach.functions";
+import { submitPublicFeedback } from "@/lib/feedback.functions";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -77,6 +79,7 @@ type Page =
   | "help"
   | "opportunities"
   | "community"
+  | "feedback"
   | "progress"
   | "settings";
 
@@ -88,6 +91,7 @@ const navigation: { id: Page; label: string; icon: typeof Sprout; group: string 
   { id: "help", label: "Help & share", icon: HeartHandshake, group: "Grow together" },
   { id: "opportunities", label: "Turn a challenge", icon: Compass, group: "Grow together" },
   { id: "community", label: "Community", icon: UsersRound, group: "Grow together" },
+  { id: "feedback", label: "Feedback & usage", icon: BarChart3, group: "Grow together" },
   { id: "progress", label: "My progress", icon: BarChart3, group: "Your journey" },
 ];
 
@@ -164,14 +168,42 @@ function AbundantMindsetApp() {
   const [favoriteAffirmations, setFavoriteAffirmations] = useState<string[]>([]);
   const [newAffirmation, setNewAffirmation] = useState("");
   const [communityPosts, setCommunityPosts] = useState<string[]>([]);
-  const [feedbackSent, setFeedbackSent] = useState(false);
   const [rating, setRating] = useState(0);
+  const [feedbackNotice, setFeedbackNotice] = useState("");
   const [rhythmMenuOpen, setRhythmMenuOpen] = useState(false);
   const [supportCategory, setSupportCategory] = useState("Emotional support");
   const [savedName, setSavedName] = useState("Friend");
   const [toast, setToast] = useState("");
   const requestAbundanceThought = useServerFn(getAbundanceThought);
   const coachMutation = useMutation({ mutationFn: requestAbundanceThought });
+  const queryClient = useQueryClient();
+  const savePublicFeedback = useServerFn(submitPublicFeedback);
+  const feedbackMutation = useMutation({
+    mutationFn: savePublicFeedback,
+    onSuccess: async (result) => {
+      if (!result.ok) return;
+      setFeedbackNotice(
+        result.ownerNotified
+          ? "Your feedback is public. An email notice was sent to the project owner."
+          : "Your feedback is public and saved; an owner email notice was not confirmed.",
+      );
+      await queryClient.invalidateQueries({ queryKey: ["public-feedback"] });
+    },
+  });
+  const publicFeedbackQuery = useQuery({
+    queryKey: ["public-feedback"],
+    enabled: page === "feedback",
+    queryFn: async () => {
+      const { data, count, error } = await supabase
+        .from("feedback_submissions")
+        .select("id, rating, message, media_paths, created_at", { count: "exact" })
+        .eq("is_public", true)
+        .order("created_at", { ascending: false })
+        .limit(30);
+      if (error) throw new Error("Public feedback could not be loaded.");
+      return { items: data ?? [], totalCount: count ?? 0 };
+    },
+  });
 
   const gratitudeCount = gratitudeEntries.length;
   const completedCount = completedDays.length;
@@ -263,6 +295,35 @@ function AbundantMindsetApp() {
     setGratitudeEntries((current) => [...entries, ...current]);
     notify("Your three gratitude items are saved on this device.");
     form.reset();
+  }
+
+  function submitFeedback(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const message = formData.get("message");
+    const website = formData.get("website");
+    const publicConsent = formData.get("publicConsent") === "on";
+    if (typeof message !== "string" || !publicConsent) return;
+    setFeedbackNotice("");
+    feedbackMutation.reset();
+    feedbackMutation.mutate(
+      {
+        data: {
+          message: message.trim(),
+          rating: rating > 0 ? rating : null,
+          mediaPaths: [],
+          publicConsent: true,
+          website: typeof website === "string" ? website : "",
+        },
+      },
+      {
+        onSuccess: (result) => {
+          if (result.ok) setRating(0);
+          if (result.ok) form.reset();
+        },
+      },
+    );
   }
 
   function submitCoach(event: FormEvent<HTMLFormElement>) {
@@ -612,7 +673,41 @@ function AbundantMindsetApp() {
       {sectionTitle("A space that feels like yours", "Preferences", "You’re welcome here as you are. No account, password, or sign-in needed.")}
       <div className="settings-grid"><section className="panel settings-panel"><div className="panel-heading"><div><div className="eyebrow">A friendly hello</div><h2>What should we call you?</h2></div><span className="settings-bubble"><Heart size={18} /></span></div><form onSubmit={(event) => { event.preventDefault(); const formData = new FormData(event.currentTarget); const value = formData.get("name"); if (typeof value === "string" && value.trim()) { setSavedName(value.trim()); notify("Your name has been updated."); } }}><label className="field-wrap"><span>Your name or nickname</span><input name="name" defaultValue={savedName === "Friend" ? "" : savedName} placeholder="A name you like to hear" maxLength={30} /></label><button className="primary-button" type="submit">Save my name <Check size={15} /></button></form></section><section className="panel settings-panel"><div className="panel-heading"><div><div className="eyebrow">A few gentle nudges</div><h2>Reminders</h2></div><span className="settings-bubble peach-bubble"><CalendarDays size={18} /></span></div><p className="settings-description">This no-account version does not send notifications yet. These are ideas for practices to revisit when you open the app.</p>{["Morning gratitude", "Daily affirmation", "Evening reflection", "Weekly helping intention"].map((item) => <div className="reminder-row" key={item}><span>{item}</span><span className="soft-count">Available in app</span></div>)}</section></div>
       <section className="panel privacy-panel"><span className="privacy-large-icon"><ShieldCheck size={22} /></span><div><div className="eyebrow">Your practice, your choice</div><h2>Saved on this device only.</h2><p>Your entries stay in this browser and do not sync to an account or other devices. Anyone with access to this browser profile may be able to see them; avoid highly sensitive details.</p></div><button className="text-button" onClick={clearSavedPractice}>Clear saved practice <X size={14} /></button></section>
-      <section className="panel feedback-panel"><div className="panel-heading"><div><div className="eyebrow">Help us grow thoughtfully</div><h2>Feedback preview</h2></div><MessageCircleHeart size={20} /></div><p className="settings-description">This version does not deliver feedback to the app owner. The confirmation below is only a local preview.</p>{feedbackSent ? <div className="feedback-confirm"><CheckCircle2 size={22} /><div><b>Thanks for sharing your thoughts.</b><span>This preview did not send your feedback to anyone.</span></div></div> : <form onSubmit={(event) => { event.preventDefault(); setFeedbackSent(true); }}><div className="rating-row"><span>How has this space felt for you?</span><div className="rating-stars" role="group" aria-label="Rate your experience">{[1, 2, 3, 4, 5].map((value) => <button type="button" key={value} aria-label={`${value} star${value === 1 ? "" : "s"}`} onClick={() => setRating(value)}><Star size={21} fill={value <= rating ? "currentColor" : "none"} /></button>)}</div></div><label className="field-wrap"><span>Anything you’d like us to know?</span><textarea name="feedback" rows={3} placeholder="A suggestion, a small win, or something that felt hard…" /></label><button type="submit" className="primary-button">Preview submission <Send size={15} /></button></form>}</section>
+    </>;
+  }
+
+  function feedbackPage() {
+    const feedback = publicFeedbackQuery.data;
+    return <>
+      {sectionTitle("Share with the community", "Feedback & usage", "A public space for kind, useful feedback—and a clear snapshot of how people have visited.")}
+      <div className="public-usage-grid">
+        <section className="panel public-usage-card"><span className="public-usage-icon"><UsersRound size={18} /></span><div><div className="eyebrow">Recorded visits</div><b>27</b><span>browser sessions</span></div></section>
+        <section className="panel public-usage-card"><span className="public-usage-icon peach"><BarChart3 size={18} /></span><div><div className="eyebrow">Page views</div><b>27</b><span>pages opened</span></div></section>
+        <section className="panel public-usage-card"><span className="public-usage-icon yellow"><MessageCircleHeart size={18} /></span><div><div className="eyebrow">Public feedback</div><b>{feedback?.totalCount ?? "—"}</b><span>posts shared</span></div></section>
+      </div>
+      <p className="public-usage-note">Analytics snapshot: Nov 18–Dec 17, 2026. Visits are browser sessions, not confirmed unique people; page views can include repeat visits. The snapshot is dated, while the feedback-post count updates as new posts arrive.</p>
+      <section className="panel feedback-panel">
+        <div className="panel-heading"><div><div className="eyebrow">Help us grow thoughtfully</div><h2>Share your feedback</h2></div><MessageCircleHeart size={20} /></div>
+        <p className="settings-description">Your message will be visible to everyone immediately. Don’t include names or private details. Posts can’t be edited or removed here, and moderation tools aren’t available yet.</p>
+        <form onSubmit={submitFeedback}>
+          <div className="rating-row"><span>How has this space felt for you? <small>(optional)</small></span><div className="rating-stars" role="group" aria-label="Rate your experience">{[1, 2, 3, 4, 5].map((value) => <button type="button" key={value} aria-label={`${value} star${value === 1 ? "" : "s"}`} aria-pressed={rating === value} onClick={() => setRating(value)}><Star size={21} fill={value <= rating ? "currentColor" : "none"} /></button>)}</div></div>
+          <label className="field-wrap"><span>Your feedback</span><textarea name="message" rows={4} minLength={3} maxLength={1500} required placeholder="Share a suggestion, a small win, or something that felt hard…" /></label>
+          <div className="feedback-media-pending"><ShieldCheck size={16} /><span>Photo and video attachments are paused until public uploads are enabled in workspace privacy settings.</span></div>
+          <label className="feedback-consent"><input name="publicConsent" type="checkbox" required /><span>I understand this message will be public to everyone.</span></label>
+          <div className="feedback-honeypot" aria-hidden="true"><label htmlFor="feedback-website">Leave this blank</label><input id="feedback-website" name="website" type="text" tabIndex={-1} autoComplete="off" /></div>
+          <button type="submit" className="primary-button" disabled={feedbackMutation.isPending}>{feedbackMutation.isPending ? "Posting feedback…" : "Post feedback publicly"}<Send size={15} /></button>
+          {feedbackNotice && <p className="feedback-result" role="status">{feedbackNotice}</p>}
+          {feedbackMutation.data && !feedbackMutation.data.ok && <p className="feedback-result error" role="alert">{feedbackMutation.data.message}</p>}
+          {feedbackMutation.error && <p className="feedback-result error" role="alert">Feedback couldn’t be submitted. Please try again.</p>}
+        </form>
+      </section>
+      <section className="panel history-panel public-feedback-list">
+        <div className="panel-heading"><div><div className="eyebrow">Shared openly</div><h2>Community feedback</h2></div><span className="soft-count">{feedback?.totalCount ?? 0} posts</span></div>
+        {publicFeedbackQuery.isLoading && <div className="empty-state compact"><span>Loading public feedback…</span></div>}
+        {publicFeedbackQuery.error && <div className="feedback-load-error" role="alert"><span>Feedback is temporarily unavailable.</span><button className="outline-button" type="button" onClick={() => void publicFeedbackQuery.refetch()}>Try again</button></div>}
+        {feedback && feedback.items.length === 0 && <div className="empty-state compact"><div className="empty-icon"><MessageCircleHeart size={22} /></div><b>Be the first to share feedback.</b><span>Public posts will appear here.</span></div>}
+        {feedback && feedback.items.length > 0 && <div className="community-feed">{feedback.items.map((item) => <article className="panel community-post public-feedback-post" key={item.id}><div className="post-head"><div className="post-avatar">✳</div><div><b>Community member</b><span>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(item.created_at))}</span></div></div>{item.rating !== null && <div className="feedback-rating" aria-label={`${item.rating} out of 5 stars`}>{Array.from({ length: 5 }, (_, index) => <Star key={index} size={14} fill={index < item.rating! ? "currentColor" : "none"} />)}</div>}<p>{item.message}</p></article>)}</div>}
+      </section>
     </>;
   }
 
@@ -624,6 +719,7 @@ function AbundantMindsetApp() {
     help: "Help & share",
     opportunities: "A new perspective",
     community: "Community",
+    feedback: "Feedback & usage",
     progress: "My progress",
     settings: "Preferences",
   };
@@ -636,6 +732,7 @@ function AbundantMindsetApp() {
     help: helpPage(),
     opportunities: opportunitiesPage(),
     community: communityPage(),
+    feedback: feedbackPage(),
     progress: progressPage(),
     settings: settingsPage(),
   };
