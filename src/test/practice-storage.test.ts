@@ -39,6 +39,14 @@ describe("device-only practice storage", () => {
     });
   });
 
+  it("saves all three gratitude items separately for the next visit", () => {
+    const gratitudeItems = ["A sunny walk", "A thoughtful friend", "A chance to learn"];
+    const practice = { ...emptyPractice, gratitudeEntries: gratitudeItems };
+
+    expect(savePractice(window.localStorage, practice)).toBe(true);
+    expect(loadPractice(window.localStorage).practice?.gratitudeEntries).toEqual(gratitudeItems);
+  });
+
   it("keeps existing records that predate private challenge notes", () => {
     const { personalChallenges: _personalChallenges, ...olderPractice } = samplePractice;
     window.localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify(olderPractice));

@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useMutation } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import {
   useEffect,
   useState,
@@ -44,6 +46,7 @@ import {
   X,
 } from "lucide-react";
 import { loadPractice, savePractice, type SavedPractice } from "@/lib/practice-storage";
+import { getAbundanceThought } from "@/lib/abundance-coach.functions";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -163,8 +166,12 @@ function AbundantMindsetApp() {
   const [communityPosts, setCommunityPosts] = useState<string[]>([]);
   const [feedbackSent, setFeedbackSent] = useState(false);
   const [rating, setRating] = useState(0);
+  const [rhythmMenuOpen, setRhythmMenuOpen] = useState(false);
+  const [supportCategory, setSupportCategory] = useState("Emotional support");
   const [savedName, setSavedName] = useState("Friend");
   const [toast, setToast] = useState("");
+  const requestAbundanceThought = useServerFn(getAbundanceThought);
+  const coachMutation = useMutation({ mutationFn: requestAbundanceThought });
 
   const gratitudeCount = gratitudeEntries.length;
   const completedCount = completedDays.length;
@@ -242,6 +249,27 @@ function AbundantMindsetApp() {
     if (!value) return;
     callback(value);
     event.currentTarget.reset();
+  }
+
+  function submitGratitude(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const entries = ["first", "second", "third"].map((name) => {
+      const value = formData.get(name);
+      return typeof value === "string" ? value.trim() : "";
+    });
+    if (entries.some((entry) => !entry)) return;
+    setGratitudeEntries((current) => [...entries, ...current]);
+    notify("Your three gratitude items are saved on this device.");
+    form.reset();
+  }
+
+  function submitCoach(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = new FormData(event.currentTarget).get("worry");
+    if (typeof value !== "string" || value.trim().length < 3) return;
+    coachMutation.mutate({ data: { worry: value.trim() } });
   }
 
   function toggleDay(day: number) {
@@ -347,6 +375,43 @@ function AbundantMindsetApp() {
     );
   }
 
+  function abundanceCoachBox() {
+    const result = coachMutation.data;
+    return (
+      <section className="panel coach-card" aria-labelledby="coach-title">
+        <div className="coach-intro">
+          <span className="coach-icon"><MessageCircleHeart size={19} /></span>
+          <div>
+            <div className="eyebrow">A gentle AI coach</div>
+            <h2 id="coach-title">A kinder thought for what’s on your mind</h2>
+            <p>Share a worry and get one kind abundance thought, plus one small action for today.</p>
+          </div>
+        </div>
+        <form className="coach-form" onSubmit={submitCoach}>
+          <label className="field-wrap" htmlFor="coach-worry">
+            <span>What’s worrying you?</span>
+            <textarea id="coach-worry" name="worry" rows={3} minLength={3} maxLength={500} required placeholder="For example, I feel jealous of my friend…" />
+          </label>
+          <div className="coach-form-footer">
+            <span><ShieldCheck size={14} /> Sent to AI for a reply; not saved in this app or your journal.</span>
+            <button className="primary-button" type="submit" disabled={coachMutation.isPending}>
+              {coachMutation.isPending ? "Finding a kind thought…" : "Find a kinder perspective"}
+              <WandSparkles size={15} />
+            </button>
+          </div>
+        </form>
+        {(coachMutation.isPending || result || coachMutation.error) && (
+          <div className="coach-result" aria-live="polite" aria-busy={coachMutation.isPending}>
+            {coachMutation.isPending && <p role="status">Thinking of a gentle, practical response…</p>}
+            {result?.ok && <><div><div className="eyebrow">A kind abundance thought</div><p>{result.thought}</p></div><div><div className="eyebrow">One small action for today</div><p>{result.action}</p></div></>}
+            {result && !result.ok && <p role="alert">{result.message}</p>}
+            {coachMutation.error && <p role="alert">I couldn’t finish that thought just now. Your worry wasn’t saved in this app; please try again later.</p>}
+          </div>
+        )}
+      </section>
+    );
+  }
+
   function homePage() {
     const today = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(new Date());
     return (
@@ -406,7 +471,8 @@ function AbundantMindsetApp() {
 
         <div className="home-columns">
           <section className="panel today-panel">
-            <div className="panel-heading"><div><div className="eyebrow">Your daily rhythm</div><h2>Make today count</h2></div><button className="icon-button" aria-label="More daily rhythm options"><MoreHorizontal size={20} /></button></div>
+            <div className="panel-heading"><div><div className="eyebrow">Your daily rhythm</div><h2>Make today count</h2></div><button className="icon-button" aria-label="More daily rhythm options" aria-expanded={rhythmMenuOpen} aria-controls="daily-rhythm-quick-actions" onClick={() => setRhythmMenuOpen((open) => !open)}><MoreHorizontal size={20} /></button></div>
+            {rhythmMenuOpen && <div className="rhythm-quick-actions" id="daily-rhythm-quick-actions" role="group" aria-label="Daily practice shortcuts"><button onClick={() => navigateTo("gratitude")}>Open gratitude</button><button onClick={() => navigateTo("challenge")}>Open challenge</button><button onClick={() => navigateTo("reflection")}>Open reflection</button></div>}
             <button className={`routine-row ${gratitudeCount ? "done" : ""}`} onClick={() => navigateTo("gratitude")}>
               <span className="routine-check">{gratitudeCount ? <Check size={15} /> : <BookHeart size={16} />}</span><span className="routine-copy"><b>Gratitude practice</b><small>{gratitudeCount ? "You showed up for yourself today" : "Name three good things in your day"}</small></span><ChevronRight size={17} />
             </button>
@@ -440,6 +506,8 @@ function AbundantMindsetApp() {
           </section>
         </div>
 
+        {abundanceCoachBox()}
+
         <div className="gentle-banner"><div className="gentle-icon"><Sprout size={19} /></div><div><b>You don’t have to do it all today.</b><span>One small act of care is a beautiful place to begin.</span></div><button onClick={() => navigateTo("gratitude")}>Start small <ArrowRight size={15} /></button></div>
       </>
     );
@@ -452,16 +520,14 @@ function AbundantMindsetApp() {
         <div className="journal-layout">
           <section className="panel journal-form-panel">
             <div className="panel-heading"><div><div className="eyebrow">Today’s entry</div><h2>What feels good right now?</h2></div><span className="date-chip"><CalendarDays size={14} /> Today</span></div>
-            <form onSubmit={(event) => submitText(event, (value) => saveForm(value, setGratitudeEntries, "Your gratitude entry is noted."))}>
-              {field("Three things I’m grateful for", "grateful", "A warm cup of tea, a kind message…", true)}
-              <div className="two-field-grid">{field("Someone I appreciate", "person", "Who made a difference?")}{field("An opportunity I noticed", "opportunity", "A small opening or possibility…")}</div>
-              <div className="two-field-grid">{field("One good thing that happened", "good", "What brought a little joy?")}{field("Something I learned", "learned", "A lesson, big or small…")}</div>
-              <div className="form-footer"><span><ShieldCheck size={15} /> This is your personal practice</span><button className="primary-button" type="submit">Save today’s entry <ArrowRight size={15} /></button></div>
+            <form onSubmit={submitGratitude}>
+              <div className="three-gratitude-grid">{field("First thing I’m grateful for", "first", "A warm cup of tea…", true)}{field("Second thing I’m grateful for", "second", "A kind message…", true)}{field("Third thing I’m grateful for", "third", "A small moment of joy…", true)}</div>
+              <div className="form-footer"><span><ShieldCheck size={15} /> Saved only in this browser</span><button className="primary-button" type="submit">Save all three <ArrowRight size={15} /></button></div>
             </form>
           </section>
           <aside className="panel journal-side-panel"><div className="eyebrow">A gentle prompt</div><div className="prompt-illustration"><div className="prompt-sun" /><Sprout size={38} strokeWidth={1.4} /></div><h3>Look for the little things.</h3><p>Gratitude doesn’t ask you to ignore what’s hard. It simply invites you to notice what else is true.</p><div className="prompt-divider" /><div className="prompt-stat"><span className="prompt-stat-icon"><Sparkles size={15} /></span><span><b>{gratitudeCount} entries</b><small>collected at your pace</small></span></div></aside>
         </div>
-        <section className="panel history-panel"><div className="panel-heading"><div><div className="eyebrow">Your moments</div><h2>Recent gratitude</h2></div><button className="soft-button"><CalendarDays size={15} /> Calendar view <ChevronDown size={14} /></button></div>
+        <section className="panel history-panel"><div className="panel-heading"><div><div className="eyebrow">Your moments</div><h2>Recent gratitude</h2></div><span className="soft-count"><CalendarDays size={14} /> All saved items</span></div>
           {gratitudeEntries.length ? <div className="entry-list">{gratitudeEntries.map((entry, index) => <article className="entry-row" key={`${entry}-${index}`}><span className="entry-date">{index === 0 ? "LATEST" : `ENTRY ${index + 1}`}</span><p>{entry}</p><button className="icon-button" aria-label={`Delete gratitude entry ${index + 1}`} onClick={() => setGratitudeEntries((items) => items.filter((_, itemIndex) => itemIndex !== index))}><X size={16} /></button></article>)}</div> : <div className="empty-state"><div className="empty-icon"><BookHeart size={22} /></div><b>Your first entry is waiting.</b><span>There’s no perfect way to begin. Just write what’s true for you today.</span></div>}
         </section>
       </>
@@ -488,15 +554,15 @@ function AbundantMindsetApp() {
       {sectionTitle("30 days · a more abundant you", "A month of small shifts", "One doable action each day. No catching up, no falling behind — just keep coming back to what matters.")}
       <section className="challenge-hero panel"><div className="challenge-hero-copy"><div className="eyebrow">Your challenge</div><h2>More noticing.<br /><em>More possibility.</em></h2><p>Thirty small invitations to practice gratitude, generosity, courage, and growth.</p><div className="challenge-metrics"><span><b>{completedCount}</b> days completed</span><span><b>{progress}%</b> of your journey</span></div><div className="long-progress"><span style={{ width: `${progress}%` }} /></div></div><div className="challenge-hero-art"><div className="challenge-orbit orbit-one" /><div className="challenge-orbit orbit-two" /><div className="challenge-plant"><Sprout size={72} strokeWidth={1.2} /></div><span className="orbit-spark">✳</span><span className="orbit-dot" /></div></section>
       <div className="challenge-content-grid"><section className="panel today-task-panel"><div className="panel-heading"><div><div className="eyebrow">Day {challengeDay} of 30</div><h2>Today’s invitation</h2></div><span className="day-badge">{String(challengeDay).padStart(2, "0")}</span></div><p className="task-copy">{challengeTasks[challengeDay - 1]}</p><p className="task-helper">Keep it light. Small, genuine actions add up.</p><button className={`primary-button ${dayDone ? "completed-button" : ""}`} onClick={() => toggleDay(challengeDay)}>{dayDone ? <><CheckCircle2 size={16} /> Completed today</> : <><Check size={16} /> Mark as complete</>}</button><div className="day-switcher"><button aria-label="Previous day" disabled={challengeDay === 1} onClick={() => setChallengeDay((day) => Math.max(1, day - 1))}>← Previous</button><button aria-label="Next day" disabled={challengeDay === 30} onClick={() => setChallengeDay((day) => Math.min(30, day + 1))}>Next day →</button></div></section><aside className="panel challenge-tip"><div className="tip-icon"><Lightbulb size={19} /></div><div className="eyebrow">A note for the journey</div><h3>Consistency can be gentle.</h3><p>You’re not building a perfect streak. You’re building a practice of returning to what helps you grow.</p><div className="tip-stats"><span><Flame size={16} /> {completedCount} completed</span><span><Award size={16} /> {completedCount >= 7 ? "7-day badge earned" : `${Math.max(0, 7 - completedCount)} days to first badge`}</span></div></aside></div>
-      <section className="panel calendar-panel"><div className="panel-heading"><div><div className="eyebrow">Your 30-day map</div><h2>Every small step matters</h2></div><span className="soft-count"><span className="legend-dot done-dot" /> Done <span className="legend-dot today-dot" /> Today</span></div><div className="days-grid">{challengeTasks.map((task, index) => { const day = index + 1; return <button className={`day-tile ${completedDays.includes(day) ? "complete" : ""} ${day === challengeDay ? "selected" : ""}`} key={day} onClick={() => setChallengeDay(day)} aria-label={`Day ${day}: ${task}${completedDays.includes(day) ? ", completed" : ""}`} title={task}>{completedDays.includes(day) ? <Check size={15} /> : day}</button>; })}</div><div className="calendar-footer"><span><b>{completedCount}</b> of 30 little acts completed</span><button className="text-button" onClick={() => notify("Your completion certificate is ready when you reach day 30.")}>About your certificate <CircleHelp size={14} /></button></div></section>
+      <section className="panel calendar-panel"><div className="panel-heading"><div><div className="eyebrow">Your 30-day map</div><h2>Every small step matters</h2></div><span className="soft-count"><span className="legend-dot done-dot" /> Done <span className="legend-dot today-dot" /> Today</span></div><div className="days-grid">{challengeTasks.map((task, index) => { const day = index + 1; return <button className={`day-tile ${completedDays.includes(day) ? "complete" : ""} ${day === challengeDay ? "selected" : ""}`} key={day} onClick={() => setChallengeDay(day)} aria-label={`Day ${day}: ${task}${completedDays.includes(day) ? ", completed" : ""}`} title={task}>{completedDays.includes(day) ? <Check size={15} /> : day}</button>; })}</div><div className="calendar-footer"><span><b>{completedCount}</b> of 30 little acts completed</span><button className="text-button" onClick={() => notify(completedCount === 30 ? "You completed the 30-day challenge. A downloadable certificate is not available in this version yet." : `Complete ${30 - completedCount} more ${30 - completedCount === 1 ? "day" : "days"} to finish. A downloadable certificate is not available in this version yet.`)}>About your certificate <CircleHelp size={14} /></button></div></section>
     </>;
   }
 
   function helpPage() {
     return <>
       {sectionTitle("Make good travel further", "Help & share", "A little support can change someone’s whole week. Think of it as connection, not a scorecard.")}
-      <div className="help-top-grid"><section className="panel help-invite"><div className="help-illustration"><HeartHandshake size={48} strokeWidth={1.25} /></div><div className="eyebrow">A weekly intention</div><h2>Two people.<br /><em>One ripple at a time.</em></h2><p>Offer support where it feels genuine. No grand gestures required.</p><div className="help-week-meter"><div><span>Support acts logged</span><b>{helpEntries.length} <small>all time</small></b></div><span className="soft-count">Intention: 2 people / week</span></div></section><section className="panel help-form-panel"><div className="panel-heading"><div><div className="eyebrow">Record a kind act</div><h2>How did you show up?</h2></div><span className="circle-soft"><Plus size={17} /></span></div><form onSubmit={(event) => submitText(event, (value) => saveForm(value, setHelpEntries, "Your act of support is recorded."))}><label className="field-wrap"><span>Type of support</span><select name="category" aria-label="Type of support"><option>Emotional support</option><option>Educational support</option><option>Career guidance</option><option>Sharing knowledge</option><option>Health and wellbeing</option><option>Community support</option><option>Environmental action</option><option>Other thoughtful help</option></select></label>{field("Who did you help? (no identifying details needed)", "who", "A friend, neighbour, someone at work…")}{field("What did you offer, and what did you learn?", "act", "A listening ear, a useful resource…", true)}<div className="form-footer"><span><ShieldCheck size={15} /> Keep names private</span><button className="primary-button" type="submit">Add this moment <Plus size={15} /></button></div></form></section></div>
-      <section className="panel contribution-panel"><div className="panel-heading"><div><div className="eyebrow">Ways to share</div><h2>There are many kinds of help</h2></div><span className="soft-count">Choose what feels right for you</span></div><div className="contribution-types">{[{ icon: BookHeart, label: "Educational support", color: "sage" }, { icon: Lightbulb, label: "Career guidance", color: "peach" }, { icon: Heart, label: "Emotional support", color: "rose" }, { icon: Sprout, label: "Community care", color: "yellow" }, { icon: Share2, label: "Share knowledge", color: "lilac" }].map((item) => { const Icon = item.icon; return <div className="contribution-type" key={item.label}><span className={`contribution-icon ${item.color}`}><Icon size={18} /></span><b>{item.label}</b><ArrowDownRight size={14} /></div>; })}</div></section>
+      <div className="help-top-grid"><section className="panel help-invite"><div className="help-illustration"><HeartHandshake size={48} strokeWidth={1.25} /></div><div className="eyebrow">A weekly intention</div><h2>Two people.<br /><em>One ripple at a time.</em></h2><p>Offer support where it feels genuine. No grand gestures required.</p><div className="help-week-meter"><div><span>Support acts logged</span><b>{helpEntries.length} <small>all time</small></b></div><span className="soft-count">Intention: 2 people / week</span></div></section><section className="panel help-form-panel"><div className="panel-heading"><div><div className="eyebrow">Record a kind act</div><h2>How did you show up?</h2></div><span className="circle-soft"><Plus size={17} /></span></div><form id="support-record-form" onSubmit={(event) => submitText(event, (value) => saveForm(value, setHelpEntries, "Your act of support is recorded."))}><label className="field-wrap"><span>Type of support</span><select name="category" aria-label="Type of support" value={supportCategory} onChange={(event) => setSupportCategory(event.target.value)}><option>Emotional support</option><option>Educational support</option><option>Career guidance</option><option>Sharing knowledge</option><option>Health and wellbeing</option><option>Community support</option><option>Environmental action</option><option>Other thoughtful help</option></select></label>{field("Who did you help? (no identifying details needed)", "who", "A friend, neighbour, someone at work…")}{field("What did you offer, and what did you learn?", "act", "A listening ear, a useful resource…", true)}<div className="form-footer"><span><ShieldCheck size={15} /> Keep names private</span><button className="primary-button" type="submit">Add this moment <Plus size={15} /></button></div></form></section></div>
+      <section className="panel contribution-panel"><div className="panel-heading"><div><div className="eyebrow">Ways to share</div><h2>There are many kinds of help</h2></div><span className="soft-count">Choose a type to record it</span></div><div className="contribution-types">{[{ icon: BookHeart, label: "Educational support", category: "Educational support", color: "sage" }, { icon: Lightbulb, label: "Career guidance", category: "Career guidance", color: "peach" }, { icon: Heart, label: "Emotional support", category: "Emotional support", color: "rose" }, { icon: Sprout, label: "Community support", category: "Community support", color: "yellow" }, { icon: Share2, label: "Sharing knowledge", category: "Sharing knowledge", color: "lilac" }].map((item) => { const Icon = item.icon; return <button className="contribution-type" type="button" key={item.label} onClick={() => { setSupportCategory(item.category); document.getElementById("support-record-form")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}><span className={`contribution-icon ${item.color}`}><Icon size={18} /></span><b>{item.label}</b><ArrowDownRight size={14} /></button>; })}</div></section>
       <section className="panel history-panel"><div className="panel-heading"><div><div className="eyebrow">Your ripple</div><h2>Recent moments of support</h2></div><span className="soft-count">{helpEntries.length} shared</span></div>{helpEntries.length ? <div className="entry-list">{helpEntries.map((entry, index) => <article className="entry-row" key={`${entry}-${index}`}><span className="entry-date">MOMENT {index + 1}</span><p>{entry}</p><span className="little-heart"><Heart size={15} fill="currentColor" /></span></article>)}</div> : <div className="empty-state compact"><div className="empty-icon"><HeartHandshake size={22} /></div><b>Your helpful moments will show here.</b><span>Every contribution counts, including the quiet ones.</span></div>}</section>
     </>;
   }
