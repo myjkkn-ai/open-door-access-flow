@@ -55,7 +55,7 @@ const questions = [
     icon: ShieldCheck,
     question: "Can I attach photos or videos to feedback?",
     answer:
-      "Not yet. Public attachments are waiting for public uploads to be enabled in the workspace. When available, photos and videos attached to feedback will also be visible to everyone.",
+      "Yes. You can attach up to two photos or videos, up to 15 MB each. Feedback and all attachments are public to everyone, so avoid names and private details.",
   },
   {
     icon: MessageCircleHeart,

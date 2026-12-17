@@ -5,6 +5,7 @@ import {
   useEffect,
   useState,
   type Dispatch,
+  type ChangeEvent,
   type FormEvent,
   type ReactNode,
   type SetStateAction,
@@ -26,11 +27,13 @@ import {
   Flame,
   Heart,
   HeartHandshake,
+  Image as ImageIcon,
   Lightbulb,
   Menu,
   MessageCircleHeart,
   MoreHorizontal,
   Plus,
+  Paperclip,
   Quote,
   Send,
   Settings2,
@@ -48,6 +51,13 @@ import {
 import { loadPractice, savePractice, type SavedPractice } from "@/lib/practice-storage";
 import { getAbundanceThought } from "@/lib/abundance-coach.functions";
 import { submitPublicFeedback } from "@/lib/feedback.functions";
+import { createFeedbackMediaUpload, getFeedbackMediaLinks, removePendingFeedbackMedia } from "@/lib/feedback-media.functions";
+import {
+  FEEDBACK_MEDIA_BUCKET,
+  MAX_FEEDBACK_MEDIA_BYTES,
+  feedbackMediaDetailsForMime,
+  type FeedbackMediaKind,
+} from "@/lib/feedback-schema";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/")({
@@ -82,6 +92,8 @@ type Page =
   | "feedback"
   | "progress"
   | "settings";
+
+type PendingFeedbackMedia = { path: string; fileName: string; kind: FeedbackMediaKind; size: number };
 
 const navigation: { id: Page; label: string; icon: typeof Sprout; group: string }[] = [
   { id: "home", label: "Home", icon: Sprout, group: "Your practice" },
@@ -170,6 +182,9 @@ function AbundantMindsetApp() {
   const [communityPosts, setCommunityPosts] = useState<string[]>([]);
   const [rating, setRating] = useState(0);
   const [feedbackNotice, setFeedbackNotice] = useState("");
+  const [feedbackMedia, setFeedbackMedia] = useState<PendingFeedbackMedia[]>([]);
+  const [feedbackMediaNotice, setFeedbackMediaNotice] = useState("");
+  const [uploadingFeedbackMedia, setUploadingFeedbackMedia] = useState(false);
   const [rhythmMenuOpen, setRhythmMenuOpen] = useState(false);
   const [supportCategory, setSupportCategory] = useState("Emotional support");
   const [savedName, setSavedName] = useState("Friend");
@@ -178,6 +193,21 @@ function AbundantMindsetApp() {
   const coachMutation = useMutation({ mutationFn: requestAbundanceThought });
   const queryClient = useQueryClient();
   const savePublicFeedback = useServerFn(submitPublicFeedback);
+  const prepareFeedbackMediaUpload = useServerFn(createFeedbackMediaUpload);
+  const removeFeedbackMedia = useServerFn(removePendingFeedbackMedia);
+  const requestFeedbackMediaLinks = useServerFn(getFeedbackMediaLinks);
+  const feedbackMediaUploadMutation = useMutation({ mutationFn: prepareFeedbackMediaUpload });
+  const feedbackMediaRemovalMutation = useMutation({
+    mutationFn: removeFeedbackMedia,
+    onSuccess: (result) => {
+      if (!result.ok) {
+        setFeedbackMediaNotice(result.message);
+        return;
+      }
+      setFeedbackMedia((current) => current.filter((item) => item.path !== result.path));
+      setFeedbackMediaNotice("Attachment removed.");
+    },
+  });
   const feedbackMutation = useMutation({
     mutationFn: savePublicFeedback,
     onSuccess: async (result) => {
@@ -187,6 +217,8 @@ function AbundantMindsetApp() {
           ? "Your feedback is public. An email notice was sent to the project owner."
           : "Your feedback is public and saved; an owner email notice was not confirmed.",
       );
+      setFeedbackMedia([]);
+      setFeedbackMediaNotice("");
       await queryClient.invalidateQueries({ queryKey: ["public-feedback"] });
     },
   });
@@ -201,7 +233,11 @@ function AbundantMindsetApp() {
         .order("created_at", { ascending: false })
         .limit(30);
       if (error) throw new Error("Public feedback could not be loaded.");
-      return { items: data ?? [], totalCount: count ?? 0 };
+      const items = data ?? [];
+      const mediaLinks = items.length
+        ? await requestFeedbackMediaLinks({ data: { feedbackIds: items.map((item) => item.id) } })
+        : [];
+      return { items, mediaLinks, totalCount: count ?? 0 };
     },
   });
 
@@ -312,7 +348,7 @@ function AbundantMindsetApp() {
         data: {
           message: message.trim(),
           rating: rating > 0 ? rating : null,
-          mediaPaths: [],
+          mediaPaths: feedbackMedia.map((item) => item.path),
           publicConsent: true,
           website: typeof website === "string" ? website : "",
         },
@@ -324,6 +360,62 @@ function AbundantMindsetApp() {
         },
       },
     );
+  }
+
+  async function addFeedbackMedia(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    setFeedbackMediaNotice("");
+    const availableSlots = 2 - feedbackMedia.length;
+    if (availableSlots <= 0) {
+      setFeedbackMediaNotice("You can attach up to two photos or videos.");
+      return;
+    }
+    if (files.length > availableSlots) setFeedbackMediaNotice("Only two attachments can be added. The extra files were skipped.");
+    setUploadingFeedbackMedia(true);
+    try {
+      for (const file of files.slice(0, availableSlots)) {
+        const mediaDetails = feedbackMediaDetailsForMime(file.type);
+        if (!mediaDetails) {
+          setFeedbackMediaNotice(`${file.name} isn’t a supported photo or video type.`);
+          continue;
+        }
+        if (file.size < 1 || file.size > MAX_FEEDBACK_MEDIA_BYTES) {
+          setFeedbackMediaNotice(`${file.name} must be 15 MB or smaller.`);
+          continue;
+        }
+        try {
+          const prepared = await feedbackMediaUploadMutation.mutateAsync({
+            data: { mimeType: mediaDetails.mimeType, extension: mediaDetails.extension, size: file.size },
+          });
+          if (!prepared.ok) {
+            setFeedbackMediaNotice(prepared.message);
+            continue;
+          }
+          const { error } = await supabase.storage
+            .from(FEEDBACK_MEDIA_BUCKET)
+            .uploadToSignedUrl(prepared.path, prepared.token, file, { contentType: mediaDetails.mimeType });
+          if (error) {
+            setFeedbackMediaNotice(`${file.name} could not be uploaded. Please try again.`);
+            continue;
+          }
+          setFeedbackMedia((current) => [
+            ...current,
+            { path: prepared.path, fileName: file.name, kind: mediaDetails.kind, size: file.size },
+          ]);
+          setFeedbackMediaNotice(`${file.name} is attached and will be public with your feedback.`);
+        } catch {
+          setFeedbackMediaNotice(`${file.name} could not be uploaded. Please try again.`);
+        }
+      }
+    } finally {
+      setUploadingFeedbackMedia(false);
+    }
+  }
+
+  function removeFeedbackAttachment(path: string) {
+    setFeedbackMediaNotice("");
+    feedbackMediaRemovalMutation.mutate({ data: { path } });
   }
 
   function submitCoach(event: FormEvent<HTMLFormElement>) {
@@ -692,10 +784,35 @@ function AbundantMindsetApp() {
         <form onSubmit={submitFeedback}>
           <div className="rating-row"><span>How has this space felt for you? <small>(optional)</small></span><div className="rating-stars" role="group" aria-label="Rate your experience">{[1, 2, 3, 4, 5].map((value) => <button type="button" key={value} aria-label={`${value} star${value === 1 ? "" : "s"}`} aria-pressed={rating === value} onClick={() => setRating(value)}><Star size={21} fill={value <= rating ? "currentColor" : "none"} /></button>)}</div></div>
           <label className="field-wrap"><span>Your feedback</span><textarea name="message" rows={4} minLength={3} maxLength={1500} required placeholder="Share a suggestion, a small win, or something that felt hard…" /></label>
-          <div className="feedback-media-pending"><ShieldCheck size={16} /><span>Photo and video attachments are paused until public uploads are enabled in workspace privacy settings.</span></div>
-          <label className="feedback-consent"><input name="publicConsent" type="checkbox" required /><span>I understand this message will be public to everyone.</span></label>
+          <div className="feedback-media-field">
+            <label className="feedback-media-label" htmlFor="feedback-media-files"><Paperclip size={15} /> Photos or videos (optional)</label>
+            <input
+              id="feedback-media-files"
+              className="feedback-file-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
+              multiple
+              aria-label="Add photos or videos"
+              disabled={uploadingFeedbackMedia || feedbackMutation.isPending || feedbackMedia.length >= 2}
+              onChange={addFeedbackMedia}
+            />
+            <p className="feedback-media-help">Add up to two photos or videos, 15 MB each. Anything attached will be visible to everyone with your post.</p>
+            {feedbackMedia.length > 0 && (
+              <ul className="feedback-media-items" aria-label="Attachments ready to post">
+                {feedbackMedia.map((item) => (
+                  <li key={item.path}>
+                    <span className="feedback-media-kind">{item.kind === "image" ? <ImageIcon size={16} /> : <Paperclip size={16} />}</span>
+                    <span className="feedback-media-name">{item.fileName}<small>{(item.size / (1024 * 1024)).toFixed(1)} MB</small></span>
+                    <button type="button" className="icon-button" aria-label={`Remove attachment ${item.fileName}`} disabled={feedbackMediaRemovalMutation.isPending || feedbackMutation.isPending} onClick={() => removeFeedbackAttachment(item.path)}><X size={15} /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {(feedbackMediaNotice || uploadingFeedbackMedia) && <p className="feedback-media-status" role="status">{uploadingFeedbackMedia ? "Uploading your attachment securely…" : feedbackMediaNotice}</p>}
+          </div>
+          <label className="feedback-consent"><input name="publicConsent" type="checkbox" required /><span>I understand this feedback and any attached photos or videos will be public to everyone.</span></label>
           <div className="feedback-honeypot" aria-hidden="true"><label htmlFor="feedback-website">Leave this blank</label><input id="feedback-website" name="website" type="text" tabIndex={-1} autoComplete="off" /></div>
-          <button type="submit" className="primary-button" disabled={feedbackMutation.isPending}>{feedbackMutation.isPending ? "Posting feedback…" : "Post feedback publicly"}<Send size={15} /></button>
+          <button type="submit" className="primary-button" disabled={feedbackMutation.isPending || uploadingFeedbackMedia || feedbackMediaUploadMutation.isPending}>{feedbackMutation.isPending ? "Posting feedback…" : "Post feedback publicly"}<Send size={15} /></button>
           {feedbackNotice && <p className="feedback-result" role="status">{feedbackNotice}</p>}
           {feedbackMutation.data && !feedbackMutation.data.ok && <p className="feedback-result error" role="alert">{feedbackMutation.data.message}</p>}
           {feedbackMutation.error && <p className="feedback-result error" role="alert">Feedback couldn’t be submitted. Please try again.</p>}
@@ -706,7 +823,10 @@ function AbundantMindsetApp() {
         {publicFeedbackQuery.isLoading && <div className="empty-state compact"><span>Loading public feedback…</span></div>}
         {publicFeedbackQuery.error && <div className="feedback-load-error" role="alert"><span>Feedback is temporarily unavailable.</span><button className="outline-button" type="button" onClick={() => void publicFeedbackQuery.refetch()}>Try again</button></div>}
         {feedback && feedback.items.length === 0 && <div className="empty-state compact"><div className="empty-icon"><MessageCircleHeart size={22} /></div><b>Be the first to share feedback.</b><span>Public posts will appear here.</span></div>}
-        {feedback && feedback.items.length > 0 && <div className="community-feed">{feedback.items.map((item) => <article className="panel community-post public-feedback-post" key={item.id}><div className="post-head"><div className="post-avatar">✳</div><div><b>Community member</b><span>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(item.created_at))}</span></div></div>{item.rating !== null && <div className="feedback-rating" aria-label={`${item.rating} out of 5 stars`}>{Array.from({ length: 5 }, (_, index) => <Star key={index} size={14} fill={index < item.rating! ? "currentColor" : "none"} />)}</div>}<p>{item.message}</p></article>)}</div>}
+        {feedback && feedback.items.length > 0 && <div className="community-feed">{feedback.items.map((item) => {
+          const attachments = feedback.mediaLinks.filter((link) => link.feedbackId === item.id);
+          return <article className="panel community-post public-feedback-post" key={item.id}><div className="post-head"><div className="post-avatar">✳</div><div><b>Community member</b><span>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(item.created_at))}</span></div></div>{item.rating !== null && <div className="feedback-rating" aria-label={`${item.rating} out of 5 stars`}>{Array.from({ length: 5 }, (_, index) => <Star key={index} size={14} fill={index < item.rating! ? "currentColor" : "none"} />)}</div>}<p>{item.message}</p>{attachments.length > 0 && <div className="public-feedback-media">{attachments.map((media) => media.kind === "image" ? <img key={media.path} src={media.url} alt="Photo shared with community feedback" loading="lazy" width="800" height="600" /> : <video key={media.path} src={media.url} controls preload="none" width="640" height="360" aria-label="Video shared with community feedback" />)}</div>}</article>;
+        })}</div>}
       </section>
     </>;
   }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { publicFeedbackSchema } from "@/lib/feedback-schema";
+import {
+  feedbackMediaUploadSchema,
+  MAX_FEEDBACK_MEDIA_BYTES,
+  publicFeedbackSchema,
+} from "@/lib/feedback-schema";
 
 const validFeedback = {
   message: "This space helped me pause and notice a small win.",
@@ -31,5 +35,16 @@ describe("public feedback validation", () => {
     expect(publicFeedbackSchema.safeParse({ ...validFeedback, mediaPaths: paths }).success).toBe(true);
     expect(publicFeedbackSchema.safeParse({ ...validFeedback, mediaPaths: [...paths, paths[0]] }).success).toBe(false);
     expect(publicFeedbackSchema.safeParse({ ...validFeedback, mediaPaths: ["elsewhere/private.pdf"] }).success).toBe(false);
+  });
+
+  it("accepts supported photo and video upload details within the file limit", () => {
+    expect(feedbackMediaUploadSchema.safeParse({ mimeType: "image/jpeg", extension: "jpg", size: 1024 }).success).toBe(true);
+    expect(feedbackMediaUploadSchema.safeParse({ mimeType: "video/mp4", extension: "mp4", size: MAX_FEEDBACK_MEDIA_BYTES }).success).toBe(true);
+  });
+
+  it("rejects unsupported types, mismatched extensions, and files over 15 MB", () => {
+    expect(feedbackMediaUploadSchema.safeParse({ mimeType: "image/svg+xml", extension: "svg", size: 100 }).success).toBe(false);
+    expect(feedbackMediaUploadSchema.safeParse({ mimeType: "image/jpeg", extension: "png", size: 100 }).success).toBe(false);
+    expect(feedbackMediaUploadSchema.safeParse({ mimeType: "video/mp4", extension: "mp4", size: MAX_FEEDBACK_MEDIA_BYTES + 1 }).success).toBe(false);
   });
 });
