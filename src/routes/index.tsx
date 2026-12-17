@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -337,6 +337,7 @@ function AbundantMindsetApp() {
         </nav>
         <div className="sidebar-bottom">
           <div className="privacy-pill"><ShieldCheck size={15} /> No account needed</div>
+          <Link to="/faq" className="nav-link settings-link"><CircleHelp size={18} strokeWidth={1.8} /><span>FAQs</span></Link>
           <button className="nav-link settings-link" onClick={() => navigateTo("settings")}>
             <Settings2 size={18} strokeWidth={1.8} /><span>Preferences</span>
           </button>

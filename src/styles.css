@@ -287,6 +287,38 @@
 .bar-chart { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .bar-track span.zero-bar { min-height: 0; background: transparent; }
 
+.faq-page { min-height: 100vh; background: radial-gradient(ellipse at 50% 0%, color-mix(in oklab, var(--leaf-soft) 66%, var(--background)), var(--background) 52%); }
+.faq-topbar { display: flex; align-items: center; justify-content: space-between; max-width: 1050px; margin: 0 auto; padding: 24px 32px; }
+.faq-back-link { display: inline-flex; align-items: center; gap: 8px; color: var(--primary); font-size: 11px; font-weight: 700; text-decoration: none; }
+.faq-back-link:hover { color: var(--foreground); }
+.faq-brand { color: var(--primary); font-family: Georgia, serif; font-size: 25px; font-weight: 700; letter-spacing: -1px; }
+.faq-brand span { color: oklch(0.72 0.1 66); }
+.faq-content { width: min(100% - 36px, 760px); margin: 36px auto 80px; }
+.faq-heading { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.faq-heading-icon { display: grid; width: 42px; height: 42px; margin-bottom: 14px; place-items: center; border: 1px solid color-mix(in oklab, var(--leaf) 14%, var(--border)); border-radius: 14px; background: var(--card); color: var(--primary); }
+.faq-heading h1 { margin: 8px 0 0; color: var(--foreground); font-family: Georgia, serif; font-size: clamp(30px, 5vw, 43px); font-weight: 500; letter-spacing: -1px; }
+.faq-heading p { margin: 10px 0 0; color: var(--muted-foreground); font-size: 12px; line-height: 1.6; }
+.faq-list { display: grid; gap: 10px; margin-top: 30px; }
+.faq-item { overflow: hidden; border: 1px solid var(--border); border-radius: 13px; background: var(--card); }
+.faq-item summary { display: grid; min-height: 62px; grid-template-columns: 35px minmax(0, 1fr) 20px; align-items: center; gap: 12px; padding: 12px 17px; color: var(--foreground); cursor: pointer; font-size: 12px; font-weight: 650; list-style: none; }
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -3px; }
+.faq-item-icon { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 10px; background: var(--leaf-soft); color: var(--primary); }
+.faq-chevron { color: var(--primary); font-size: 20px; font-weight: 400; text-align: center; transition: transform 150ms ease; }
+.faq-item[open] .faq-chevron { transform: rotate(45deg); }
+.faq-item > p { margin: -2px 48px 17px 64px; color: var(--muted-foreground); font-size: 11px; line-height: 1.7; }
+.faq-privacy-note { display: flex; align-items: flex-start; gap: 11px; margin-top: 19px; border: 1px solid color-mix(in oklab, var(--leaf) 16%, var(--border)); border-radius: 12px; background: color-mix(in oklab, var(--leaf-soft) 56%, var(--card)); padding: 14px 16px; color: var(--primary); }
+.faq-privacy-note svg { flex: 0 0 auto; margin-top: 1px; }
+.faq-privacy-note p { margin: 0; color: var(--foreground); font-size: 10px; line-height: 1.6; }
+.faq-privacy-note b { color: var(--primary); }
+@media (max-width: 600px) {
+  .faq-topbar { padding: 18px 16px; }
+  .faq-brand { font-size: 22px; }
+  .faq-content { margin-top: 34px; }
+  .faq-item summary { min-height: 58px; gap: 9px; padding-right: 12px; padding-left: 12px; font-size: 11px; }
+  .faq-item > p { margin-left: 56px; margin-right: 18px; }
+}
+
 .coach-card { margin-bottom: 14px; padding: 22px; background: linear-gradient(135deg, color-mix(in oklab, var(--leaf-soft) 74%, var(--card)), var(--card)); }
 .coach-intro { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: start; gap: 12px; }
 .coach-icon { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 11px; background: var(--card); color: var(--primary); }
