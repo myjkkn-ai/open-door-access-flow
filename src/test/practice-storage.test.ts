@@ -1,0 +1,68 @@
+import { beforeEach, describe, expect, it } from "vitest";
+
+import {
+  loadPractice,
+  PRACTICE_STORAGE_KEY,
+  savePractice,
+  type SavedPractice,
+} from "@/lib/practice-storage";
+
+const emptyPractice: SavedPractice = {
+  gratitudeEntries: [],
+  reflectionEntries: [],
+  helpEntries: [],
+  personalChallenges: [],
+  completedDays: [],
+  challengeDay: 1,
+  affirmationIndex: 0,
+  favoriteAffirmations: [],
+  communityPosts: [],
+  savedName: "Friend",
+};
+
+const samplePractice: SavedPractice = {
+  ...emptyPractice,
+  gratitudeEntries: ["A quiet morning"],
+  completedDays: [1, 2],
+  personalChallenges: ["A new challenge, with one next step"],
+  savedName: "Sam",
+};
+
+describe("device-only practice storage", () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it("saves and restores practice from the current browser", () => {
+    expect(savePractice(window.localStorage, samplePractice)).toBe(true);
+    expect(loadPractice(window.localStorage)).toEqual({
+      practice: samplePractice,
+      available: true,
+    });
+  });
+
+  it("keeps existing records that predate private challenge notes", () => {
+    const { personalChallenges: _personalChallenges, ...olderPractice } = samplePractice;
+    window.localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify(olderPractice));
+    expect(loadPractice(window.localStorage)).toEqual({
+      practice: olderPractice,
+      available: true,
+    });
+  });
+
+  it("removes the saved record when the practice is cleared", () => {
+    savePractice(window.localStorage, samplePractice);
+    expect(savePractice(window.localStorage, emptyPractice)).toBe(true);
+    expect(window.localStorage.getItem(PRACTICE_STORAGE_KEY)).toBeNull();
+    expect(loadPractice(window.localStorage)).toEqual({
+      practice: null,
+      available: true,
+    });
+  });
+
+  it("ignores malformed records instead of restoring unchecked values", () => {
+    window.localStorage.setItem(PRACTICE_STORAGE_KEY, "{not valid json");
+    expect(loadPractice(window.localStorage)).toEqual({
+      practice: null,
+      available: true,
+    });
+  });
+});
