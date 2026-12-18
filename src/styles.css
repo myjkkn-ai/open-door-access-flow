@@ -236,6 +236,10 @@
 .hero-star { position: absolute; z-index: 3; color: oklch(0.88 0.1 81); }.star-one { top: 41px; left: 23%; font-size: 18px; }.star-two { top: 98px; right: 13%; font-size: 12px; }
 .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 15px 0; }
 .stat-card { min-width: 0; border: 1px solid var(--border); border-radius: 13px; background: var(--card); padding: 15px 15px 13px; }
+.stat-card-button { display: block; width: 100%; appearance: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease; }
+.stat-card-button:hover { transform: translateY(-2px); border-color: color-mix(in oklab, var(--primary) 35%, var(--border)); box-shadow: 0 8px 20px color-mix(in oklab, var(--foreground) 7%, transparent); }
+.stat-card-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.stat-card-button:active { transform: translateY(0); }
 .stat-top { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
 .stat-icon { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border-radius: 9px; }.icon-sage { background: var(--leaf-soft); color: var(--primary); }.icon-peach { background: oklch(0.95 0.036 54); color: oklch(0.56 0.09 43); }.icon-lilac { background: oklch(0.94 0.027 302); color: oklch(0.52 0.065 305); }.icon-yellow { background: oklch(0.95 0.07 91); color: oklch(0.58 0.1 77); }
 .stat-trend { display: inline-flex; align-items: center; gap: 3px; color: var(--primary); font-size: 8px; font-weight: 650; white-space: nowrap; }.stat-trend.quiet { color: var(--muted-foreground); font-weight: 500; }

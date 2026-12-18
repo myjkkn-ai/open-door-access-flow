@@ -597,30 +597,30 @@ function AbundantMindsetApp() {
         </div>
 
         <div className="stats-grid">
-          <div className="stat-card">
+          <button type="button" className="stat-card stat-card-button" aria-label="Open Gratitude journal" onClick={() => navigateTo("gratitude")}>
             <div className="stat-top"><div className="stat-icon icon-sage"><BookHeart size={18} /></div><span className="stat-trend"><ArrowUpRight size={14} /> today</span></div>
             <div className="stat-value">{gratitudeCount}<span> saved</span></div>
             <div className="stat-label">Gratitude entries</div>
             <div className="mini-progress"><span style={{ width: gratitudeCount > 0 ? "100%" : "0%" }} /></div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-top"><div className="stat-icon icon-peach"><Flame size={18} /></div><span className="stat-trend quiet">keep showing up</span></div>
+          </button>
+          <button type="button" className="stat-card stat-card-button" aria-label="Open 30-day challenge" onClick={() => navigateTo("challenge")}>
+            <div className="stat-top"><div className="stat-icon icon-peach"><Flame size={18} /></div><span className="stat-trend quiet">keep showing up <ArrowRight size={12} /></span></div>
             <div className="stat-value">{completedCount}<span> day{completedCount === 1 ? "" : "s"}</span></div>
             <div className="stat-label">Challenge momentum</div>
             <div className="mini-progress peach"><span style={{ width: `${Math.round((completedCount / 30) * 100)}%` }} /></div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-top"><div className="stat-icon icon-lilac"><HeartHandshake size={18} /></div><span className="stat-trend quiet">small acts count</span></div>
+          </button>
+          <button type="button" className="stat-card stat-card-button" aria-label="Open Help and share" onClick={() => navigateTo("help")}>
+            <div className="stat-top"><div className="stat-icon icon-lilac"><HeartHandshake size={18} /></div><span className="stat-trend quiet">small acts count <ArrowRight size={12} /></span></div>
             <div className="stat-value">{helpEntries.length}<span> logged</span></div>
             <div className="stat-label">People supported</div>
             <div className="mini-progress lilac"><span style={{ width: helpEntries.length > 0 ? "100%" : "0%" }} /></div>
-          </div>
-          <div className="stat-card growth-card">
-            <div className="stat-top"><div className="stat-icon icon-yellow"><TrendingUp size={18} /></div><span className="stat-trend quiet">your own pace</span></div>
+          </button>
+          <button type="button" className="stat-card stat-card-button growth-card" aria-label="Open My progress" onClick={() => navigateTo("progress")}>
+            <div className="stat-top"><div className="stat-icon icon-yellow"><TrendingUp size={18} /></div><span className="stat-trend quiet">your own pace <ArrowRight size={12} /></span></div>
             <div className="stat-value">{growthPercent}<span>%</span></div>
             <div className="stat-label">Personal growth rhythm</div>
             <div className="mini-progress yellow"><span style={{ width: `${growthPercent}%` }} /></div>
-          </div>
+          </button>
         </div>
 
         <div className="home-columns">
