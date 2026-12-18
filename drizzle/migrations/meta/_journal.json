@@ -15,6 +15,20 @@
       "when": 1797483606770,
       "tag": "0001_remove_unowned_feedback_storage_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797605203749,
+      "tag": "0002_add_anonymous_usage_totals",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797605260842,
+      "tag": "0003_restrict_anonymous_usage_table_access",
+      "breakpoints": true
     }
   ]
 }

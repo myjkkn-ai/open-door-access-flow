@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   useEffect,
+  useRef,
   useState,
   type Dispatch,
   type ChangeEvent,
@@ -48,7 +49,8 @@ import {
   WandSparkles,
   X,
 } from "lucide-react";
-import { loadPractice, savePractice, type SavedPractice } from "@/lib/practice-storage";
+import { loadPractice, nextWorryReplyCount, savePractice, type SavedPractice } from "@/lib/practice-storage";
+import { recordAnonymousPageView } from "@/lib/anonymous-usage";
 import { getAbundanceThought } from "@/lib/abundance-coach.functions";
 import { submitPublicFeedback } from "@/lib/feedback.functions";
 import { createFeedbackMediaUpload, getFeedbackMediaLinks, removePendingFeedbackMedia } from "@/lib/feedback-media.functions";
@@ -169,12 +171,14 @@ function AbundantMindsetApp() {
   const [storageReady, setStorageReady] = useState(false);
   const [storageAvailable, setStorageAvailable] = useState(true);
   const [page, setPage] = useState<Page>("home");
+  const lastTrackedPage = useRef<Page | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [gratitudeEntries, setGratitudeEntries] = useState<string[]>([]);
   const [reflectionEntries, setReflectionEntries] = useState<string[]>([]);
   const [helpEntries, setHelpEntries] = useState<string[]>([]);
   const [personalChallenges, setPersonalChallenges] = useState<string[]>([]);
   const [completedDays, setCompletedDays] = useState<number[]>([]);
+  const [worryRepliesCount, setWorryRepliesCount] = useState(0);
   const [challengeDay, setChallengeDay] = useState(1);
   const [affirmationIndex, setAffirmationIndex] = useState(0);
   const [favoriteAffirmations, setFavoriteAffirmations] = useState<string[]>([]);
@@ -190,7 +194,12 @@ function AbundantMindsetApp() {
   const [savedName, setSavedName] = useState("Friend");
   const [toast, setToast] = useState("");
   const requestAbundanceThought = useServerFn(getAbundanceThought);
-  const coachMutation = useMutation({ mutationFn: requestAbundanceThought });
+  const coachMutation = useMutation({
+    mutationFn: requestAbundanceThought,
+    onSuccess: (result) => {
+      setWorryRepliesCount((count) => nextWorryReplyCount(count, result.ok));
+    },
+  });
   const queryClient = useQueryClient();
   const savePublicFeedback = useServerFn(submitPublicFeedback);
   const prepareFeedbackMediaUpload = useServerFn(createFeedbackMediaUpload);
@@ -240,6 +249,17 @@ function AbundantMindsetApp() {
       return { items, mediaLinks, totalCount: count ?? 0 };
     },
   });
+  const publicUsageQuery = useQuery({
+    queryKey: ["public-usage"],
+    enabled: page === "feedback",
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_public_usage_summary");
+      if (error) throw new Error("Usage totals could not be loaded.");
+      return data[0] ?? { visits: 0, page_views: 0 };
+    },
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
 
   const gratitudeCount = gratitudeEntries.length;
   const completedCount = completedDays.length;
@@ -255,6 +275,7 @@ function AbundantMindsetApp() {
       setHelpEntries(result.practice.helpEntries);
       setPersonalChallenges(result.practice.personalChallenges ?? []);
       setCompletedDays(result.practice.completedDays);
+      setWorryRepliesCount(result.practice.worryRepliesCount ?? 0);
       setChallengeDay(result.practice.challengeDay);
       setAffirmationIndex(result.practice.affirmationIndex);
       setFavoriteAffirmations(result.practice.favoriteAffirmations);
@@ -266,6 +287,16 @@ function AbundantMindsetApp() {
   }, []);
 
   useEffect(() => {
+    if (!hydrated || lastTrackedPage.current === page) return;
+    lastTrackedPage.current = page;
+    void recordAnonymousPageView().then(() => {
+      if (page === "feedback") {
+        void queryClient.invalidateQueries({ queryKey: ["public-usage"] });
+      }
+    });
+  }, [hydrated, page, queryClient]);
+
+  useEffect(() => {
     if (!storageReady || !storageAvailable) return;
     const practice: SavedPractice = {
       gratitudeEntries,
@@ -273,6 +304,7 @@ function AbundantMindsetApp() {
       helpEntries,
       personalChallenges,
       completedDays,
+      worryRepliesCount,
       challengeDay,
       affirmationIndex,
       favoriteAffirmations,
@@ -285,6 +317,7 @@ function AbundantMindsetApp() {
     challengeDay,
     communityPosts,
     completedDays,
+    worryRepliesCount,
     favoriteAffirmations,
     gratitudeEntries,
     helpEntries,
@@ -444,6 +477,7 @@ function AbundantMindsetApp() {
     setHelpEntries([]);
     setPersonalChallenges([]);
     setCompletedDays([]);
+    setWorryRepliesCount(0);
     setChallengeDay(1);
     setAffirmationIndex(0);
     setFavoriteAffirmations([]);
@@ -747,14 +781,16 @@ function AbundantMindsetApp() {
   function progressPage() {
     const categories = [
       { label: "Gratitude", value: gratitudeCount },
+      { label: "Challenge", value: completedCount },
+      { label: "Worries", value: worryRepliesCount },
       { label: "Reflection", value: reflectionEntries.length },
       { label: "Support", value: helpEntries.length },
-      { label: "Challenge", value: completedCount },
     ];
     const maxCategoryCount = Math.max(1, ...categories.map((category) => category.value));
     return <>
       {sectionTitle("Your growth, at your pace", "Look how far you’ve come", "This is not a score. It’s a gentle way to notice the care and intention you’re putting into your days.")}
-      <div className="progress-summary-grid"><div className="panel progress-feature"><div className="eyebrow">Your personal growth rhythm</div><div className="growth-score"><b>{growthPercent}</b><span>%</span><div className="growth-ring" style={{ "--progress": `${growthPercent}%` } as React.CSSProperties}><div><Sprout size={24} /></div></div></div><p>Every small step is part of the bigger picture.</p><div className="growth-foot"><span><ArrowUpRight size={15} /> Built from your own intentions</span><span>not a comparison</span></div></div><div className="progress-mini-grid"><div className="panel progress-stat"><span className="progress-mini-icon sage"><BookHeart size={18} /></span><b>{gratitudeCount}</b><span>Gratitude entries</span><small>moments you noticed</small></div><div className="panel progress-stat"><span className="progress-mini-icon peach"><HeartHandshake size={18} /></span><b>{helpEntries.length}</b><span>People supported</span><small>small acts of care</small></div><div className="panel progress-stat"><span className="progress-mini-icon yellow"><Target size={18} /></span><b>{completedCount}</b><span>Challenge days</span><small>steps toward growth</small></div><div className="panel progress-stat"><span className="progress-mini-icon lilac"><MessageCircleHeart size={18} /></span><b>{reflectionEntries.length}</b><span>Reflections saved</span><small>lessons you gathered</small></div></div></div>
+      <div className="progress-summary-grid"><div className="panel progress-feature"><div className="eyebrow">Your personal growth rhythm</div><div className="growth-score"><b>{growthPercent}</b><span>%</span><div className="growth-ring" style={{ "--progress": `${growthPercent}%` } as React.CSSProperties}><div><Sprout size={24} /></div></div></div><p>Every small step is part of the bigger picture.</p><div className="growth-foot"><span><ArrowUpRight size={15} /> Built from your own intentions</span><span>not a comparison</span></div></div><div className="progress-mini-grid"><div className="panel progress-stat"><span className="progress-mini-icon sage"><BookHeart size={18} /></span><b>{gratitudeCount}</b><span>Gratitude items</span><small>moments you noticed</small></div><div className="panel progress-stat"><span className="progress-mini-icon yellow"><Target size={18} /></span><b>{completedCount}</b><span>Challenge days</span><small>steps completed</small></div><div className="panel progress-stat"><span className="progress-mini-icon lilac"><MessageCircleHeart size={18} /></span><b>{worryRepliesCount}</b><span>Worries answered</span><small>successful coach replies</small></div><div className="panel progress-stat"><span className="progress-mini-icon peach"><HeartHandshake size={18} /></span><b>{helpEntries.length}</b><span>People supported</span><small>small acts of care</small></div></div></div>
+      <p className="progress-tracker-note">Successful coach replies are counted from now on; the worries you share are never saved.</p>
       <div className="progress-detail-grid"><section className="panel chart-panel"><div className="panel-heading"><div><div className="eyebrow">Your saved activity</div><h2>Practice by category</h2></div><span className="soft-count">All time</span></div><div className="bar-chart" aria-label="Saved activities by category">{categories.map((category) => <div className="chart-column" key={category.label}><div className="bar-track"><span className={category.value === 0 ? "zero-bar" : ""} style={{ height: `${category.value === 0 ? 0 : Math.max(10, Math.round((category.value / maxCategoryCount) * 100))}%` }} /></div><small>{category.label}</small><small>{category.value}</small></div>)}</div><div className="chart-legend"><span><i /> Activities saved on this device</span><span>Counts are for reflection, not comparison.</span></div></section><section className="panel badges-panel"><div className="panel-heading"><div><div className="eyebrow">Milestones to celebrate</div><h2>Your badges</h2></div><Award size={19} /></div><div className="badge-list">{[{ title: "Gratitude Champion", icon: BookHeart, active: gratitudeCount >= 7 }, { title: "Helping Hands", icon: HeartHandshake, active: helpEntries.length >= 2 }, { title: "Positive Thinker", icon: Sparkles, active: favoriteAffirmations.length > 0 }, { title: "7 Challenge Steps", icon: Flame, active: completedCount >= 7 }, { title: "Abundance Champion", icon: Award, active: completedCount >= 30 }].map((badge) => { const Icon = badge.icon; return <div className={`badge-row ${badge.active ? "earned" : ""}`} key={badge.title}><span className="badge-emblem"><Icon size={17} /></span><b>{badge.title}</b><span>{badge.active ? <CheckCircle2 size={16} /> : "Not yet"}</span></div>; })}</div></section></div>
       <div className="progress-export"><div className="export-icon"><BarChart3 size={20} /></div><div><b>Your story is still unfolding.</b><span>When you’re ready, take a moment to look back at what you’ve practiced.</span></div><button className="outline-button" onClick={() => window.print()}>Print progress report <ArrowRight size={15} /></button></div>
     </>;
@@ -771,13 +807,13 @@ function AbundantMindsetApp() {
   function feedbackPage() {
     const feedback = publicFeedbackQuery.data;
     return <>
-      {sectionTitle("Share with the community", "Feedback & usage", "A public space for kind, useful feedback—and a clear snapshot of how people have visited.")}
+      {sectionTitle("Share with the community", "Feedback & usage", "Public feedback alongside anonymous browser visits and page views.")}
       <div className="public-usage-grid">
-        <section className="panel public-usage-card"><span className="public-usage-icon"><UsersRound size={18} /></span><div><div className="eyebrow">Recorded visits</div><b>27</b><span>browser sessions</span></div></section>
-        <section className="panel public-usage-card"><span className="public-usage-icon peach"><BarChart3 size={18} /></span><div><div className="eyebrow">Page views</div><b>27</b><span>pages opened</span></div></section>
+        <section className="panel public-usage-card"><span className="public-usage-icon"><UsersRound size={18} /></span><div><div className="eyebrow">Browser visits</div><b>{publicUsageQuery.data?.visits.toLocaleString() ?? (publicUsageQuery.isError ? "—" : "…")}</b><span>past 30 days</span></div></section>
+        <section className="panel public-usage-card"><span className="public-usage-icon peach"><BarChart3 size={18} /></span><div><div className="eyebrow">Page views</div><b>{publicUsageQuery.data?.page_views.toLocaleString() ?? (publicUsageQuery.isError ? "—" : "…")}</b><span>past 30 days</span></div></section>
         <section className="panel public-usage-card"><span className="public-usage-icon yellow"><MessageCircleHeart size={18} /></span><div><div className="eyebrow">Public feedback</div><b>{feedback?.totalCount ?? "—"}</b><span>posts shared</span></div></section>
       </div>
-      <p className="public-usage-note">Analytics snapshot: Nov 18–Dec 17, 2026. Visits are browser sessions, not confirmed unique people; page views can include repeat visits. The snapshot is dated, while the feedback-post count updates as new posts arrive.</p>
+      <p className="public-usage-note">Rolling 30-day totals begin with live tracking. Visits are browser sessions, not confirmed unique people; page views include repeat visits and app sections opened. {publicUsageQuery.isError && "Usage totals are temporarily unavailable."}</p>
       <section className="panel feedback-panel">
         <div className="panel-heading"><div><div className="eyebrow">Help us grow thoughtfully</div><h2>Share your feedback</h2></div><MessageCircleHeart size={20} /></div>
         <p className="settings-description">Your message will be visible to everyone immediately. Don’t include names or private details. Posts can’t be edited or removed here, and moderation tools aren’t available yet.</p>

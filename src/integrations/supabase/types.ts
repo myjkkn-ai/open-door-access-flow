@@ -42,12 +42,41 @@ export type Database = {
         }
         Relationships: []
       }
+      public_usage_daily: {
+        Row: {
+          page_views: number
+          usage_date: string
+          visits: number
+        }
+        ComputedFields: never
+        Insert: {
+          page_views?: number
+          usage_date?: string
+          visits?: number
+        }
+        Update: {
+          page_views?: number
+          usage_date?: string
+          visits?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_public_usage_summary: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          page_views: number
+          visits: number
+        }[]
+      }
+      record_public_page_view: {
+        Args: { p_new_visit: boolean }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

@@ -6,6 +6,7 @@ export type SavedPractice = {
   helpEntries: string[];
   personalChallenges?: string[];
   completedDays: number[];
+  worryRepliesCount?: number;
   challengeDay: number;
   affirmationIndex: number;
   favoriteAffirmations: string[];
@@ -41,6 +42,10 @@ function isSavedPractice(value: unknown): value is SavedPractice {
     isStringList(value["helpEntries"]) &&
     (value["personalChallenges"] === undefined || isStringList(value["personalChallenges"])) &&
     isDayList(value["completedDays"]) &&
+    (value["worryRepliesCount"] === undefined ||
+      (typeof value["worryRepliesCount"] === "number" &&
+        Number.isInteger(value["worryRepliesCount"]) &&
+        value["worryRepliesCount"] >= 0)) &&
     typeof value["challengeDay"] === "number" &&
     Number.isInteger(value["challengeDay"]) &&
     value["challengeDay"] >= 1 &&
@@ -89,6 +94,7 @@ export function savePractice(
     practice.helpEntries.length > 0 ||
     (practice.personalChallenges?.length ?? 0) > 0 ||
     practice.completedDays.length > 0 ||
+    (practice.worryRepliesCount ?? 0) > 0 ||
     practice.favoriteAffirmations.length > 0 ||
     practice.communityPosts.length > 0 ||
     practice.savedName !== "Friend" ||
@@ -105,4 +111,8 @@ export function savePractice(
   } catch {
     return false;
   }
+}
+
+export function nextWorryReplyCount(currentCount: number, replySucceeded: boolean): number {
+  return replySucceeded ? currentCount + 1 : currentCount;
 }

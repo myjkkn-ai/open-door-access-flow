@@ -31,3 +31,4 @@ use the editor.
 
 ## App data
 - Keep data shared across visitors in Lovable Cloud; keep personal practice in browser storage.
+- Keep visitor counts as anonymous daily aggregates in Lovable Cloud; expose only narrow functions for recording views and reading totals, never raw visitor identifiers.

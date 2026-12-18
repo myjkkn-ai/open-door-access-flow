@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   loadPractice,
+  nextWorryReplyCount,
   PRACTICE_STORAGE_KEY,
   savePractice,
   type SavedPractice,
@@ -24,6 +25,7 @@ const samplePractice: SavedPractice = {
   ...emptyPractice,
   gratitudeEntries: ["A quiet morning"],
   completedDays: [1, 2],
+  worryRepliesCount: 2,
   personalChallenges: ["A new challenge, with one next step"],
   savedName: "Sam",
 };
@@ -47,8 +49,21 @@ describe("device-only practice storage", () => {
     expect(loadPractice(window.localStorage).practice?.gratitudeEntries).toEqual(gratitudeItems);
   });
 
+  it("counts a worry only after the coach successfully answers it", () => {
+    expect(nextWorryReplyCount(2, true)).toBe(3);
+    expect(nextWorryReplyCount(2, false)).toBe(2);
+  });
+
+  it("rejects invalid worry reply totals in saved practice", () => {
+    window.localStorage.setItem(
+      PRACTICE_STORAGE_KEY,
+      JSON.stringify({ ...samplePractice, worryRepliesCount: -1 }),
+    );
+    expect(loadPractice(window.localStorage).practice).toBeNull();
+  });
+
   it("keeps existing records that predate private challenge notes", () => {
-    const { personalChallenges: _personalChallenges, ...olderPractice } = samplePractice;
+    const { personalChallenges: _personalChallenges, worryRepliesCount: _worryRepliesCount, ...olderPractice } = samplePractice;
     window.localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify(olderPractice));
     expect(loadPractice(window.localStorage)).toEqual({
       practice: olderPractice,

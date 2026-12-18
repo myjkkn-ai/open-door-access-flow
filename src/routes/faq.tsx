@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import { ArrowLeft, BarChart3, BookHeart, Heart, MessageCircleHeart, ShieldCheck, Sparkles } from "lucide-react";
+import { recordAnonymousPageView } from "@/lib/anonymous-usage";
 
 export const Route = createFileRoute("/faq")({
   head: () => ({
@@ -49,7 +51,7 @@ const questions = [
     icon: BarChart3,
     question: "What do the usage numbers count?",
     answer:
-      "The dated snapshot shows visits (browser sessions) and page views, not unique people. It covers Nov 18–Dec 17, 2026, so it is not a live count.",
+      "The rolling 30-day totals show browser-session visits and page views, not unique people. They begin when live tracking is enabled and contain no names or account IDs.",
   },
   {
     icon: ShieldCheck,
@@ -78,6 +80,14 @@ const questions = [
 ];
 
 function FaqPage() {
+  const trackedPageView = useRef(false);
+
+  useEffect(() => {
+    if (trackedPageView.current) return;
+    trackedPageView.current = true;
+    void recordAnonymousPageView();
+  }, []);
+
   return (
     <main className="faq-page">
       <header className="faq-topbar">
