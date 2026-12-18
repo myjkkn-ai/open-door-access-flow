@@ -51,7 +51,7 @@ const questions = [
     icon: BarChart3,
     question: "What do the usage numbers count?",
     answer:
-      "The rolling 30-day totals show browser-session visits and page views, not unique people. They begin when live tracking is enabled and contain no names or account IDs.",
+      "The rolling 30-day totals start with 104 measured visits and 104 page views from Nov 19–Dec 18, 2026, then add live activity. That historical baseline rolls out as it falls beyond 30 days. Visits are browser sessions, not confirmed unique people, and the figures contain no names or account IDs.",
   },
   {
     icon: ShieldCheck,

@@ -809,11 +809,11 @@ function AbundantMindsetApp() {
     return <>
       {sectionTitle("Share with the community", "Feedback & usage", "Public feedback alongside anonymous browser visits and page views.")}
       <div className="public-usage-grid">
-        <section className="panel public-usage-card"><span className="public-usage-icon"><UsersRound size={18} /></span><div><div className="eyebrow">Browser visits</div><b>{publicUsageQuery.data?.visits.toLocaleString() ?? (publicUsageQuery.isError ? "—" : "…")}</b><span>past 30 days</span></div></section>
-        <section className="panel public-usage-card"><span className="public-usage-icon peach"><BarChart3 size={18} /></span><div><div className="eyebrow">Page views</div><b>{publicUsageQuery.data?.page_views.toLocaleString() ?? (publicUsageQuery.isError ? "—" : "…")}</b><span>past 30 days</span></div></section>
+        <section className="panel public-usage-card"><span className="public-usage-icon"><UsersRound size={18} /></span><div><div className="eyebrow">Browser visits</div><b>{publicUsageQuery.data?.visits.toLocaleString() ?? (publicUsageQuery.isError ? "—" : "…")}</b><span>rolling 30 days</span></div></section>
+        <section className="panel public-usage-card"><span className="public-usage-icon peach"><BarChart3 size={18} /></span><div><div className="eyebrow">Page views</div><b>{publicUsageQuery.data?.page_views.toLocaleString() ?? (publicUsageQuery.isError ? "—" : "…")}</b><span>rolling 30 days</span></div></section>
         <section className="panel public-usage-card"><span className="public-usage-icon yellow"><MessageCircleHeart size={18} /></span><div><div className="eyebrow">Public feedback</div><b>{feedback?.totalCount ?? "—"}</b><span>posts shared</span></div></section>
       </div>
-      <p className="public-usage-note">Rolling 30-day totals begin with live tracking. Visits are browser sessions, not confirmed unique people; page views include repeat visits and app sections opened. {publicUsageQuery.isError && "Usage totals are temporarily unavailable."}</p>
+      <p className="public-usage-note">Starts with 104 measured visits and 104 page views (Nov 19–Dec 18, 2026), then adds live activity. The totals roll over the latest 30 days, so this baseline will age out. Visits are browser sessions, not confirmed unique people; page views include repeat visits and app sections opened. {publicUsageQuery.isError && "Usage totals are temporarily unavailable."}</p>
       <section className="panel feedback-panel">
         <div className="panel-heading"><div><div className="eyebrow">Help us grow thoughtfully</div><h2>Share your feedback</h2></div><MessageCircleHeart size={20} /></div>
         <p className="settings-description">Your message will be visible to everyone immediately. Don’t include names or private details. Posts can’t be edited or removed here, and moderation tools aren’t available yet.</p>
